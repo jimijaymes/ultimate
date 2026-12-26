@@ -45,7 +45,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout UltimateProcessor::layout(){
 UltimateProcessor::UltimateProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),parameters(*this,nullptr,"STATE",layout()){}
 float UltimateProcessor::value(const char* id)const{return parameters.getRawParameterValue(id)->load(std::memory_order_relaxed);}
 void UltimateProcessor::prepareToPlay(double sr,int block){
- sampleRate=sr;maxBlock=juce::jmax(1,block);stages={};scratch.setSize(2,maxBlock);
+ sampleRate=sr;maxBlock=juce::jmax(1,block);stages={};triodes={};scratch.setSize(2,maxBlock);
  for(auto& bank:eqFilters)for(auto& filter:bank)filter.reset();
  for(int i=0;i<4;++i){oversamplers[(size_t)i]=std::make_unique<juce::dsp::Oversampling<float>>(2,(size_t)i,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,false);oversamplers[(size_t)i]->initProcessing((size_t)maxBlock);oversamplers[(size_t)i]->reset();}
  latency=0;for(auto& os:oversamplers)latency=juce::jmax(latency,(int)std::ceil(os->getLatencyInSamples()));
@@ -78,7 +78,7 @@ float UltimateProcessor::circuit(float x,int channel,float driveDb,float rate){
  case 1:y=std::tanh(v+.18f+bias*.18f)-std::tanh(.18f+bias*.18f);break;
  case 2:{const float width=.045f+.025f*(1-character),cross=.003f+.016f*character+.025f*std::abs(bias);const float z=(v-cross*v/std::sqrt(v*v+width*width))/juce::jmax(.65f,1-cross/width);y=std::tanh(z*.88f)/.88f;break;}
  case 3:y=juce::jlimit(-1.05f,1.05f,v+.04f*v*v);break;
- case 4:y=std::tanh(v*.8f+.28f+bias*.25f)-std::tanh(.28f+bias*.25f);break;
+ case 4:y=(float)triodes[(size_t)channel].process(v,1.,bias,rate);break;
  case 5:y=std::tanh(v*1.35f+.45f+bias*.3f)-std::tanh(.45f+bias*.3f);break;
  }
  const float z=pole(model==3?18500.f:12000.f,rate);s.high=z*s.high+(1-z)*y;
@@ -195,3 +195,4 @@ juce::AudioProcessorEditor* UltimateProcessor::createEditor(){return new Ultimat
 void UltimateProcessor::getStateInformation(juce::MemoryBlock& b){auto xml=parameters.copyState().createXml();copyXmlToBinary(*xml,b);}
 void UltimateProcessor::setStateInformation(const void* data,int bytes){if(auto xml=getXmlFromBinary(data,bytes))if(xml->hasTagName(parameters.state.getType()))parameters.replaceState(juce::ValueTree::fromXml(*xml));}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new UltimateProcessor();}
+
