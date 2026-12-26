@@ -13,5 +13,5 @@ jobs:
         run: cmake --build build --config Release --parallel 4
       - uses: actions/upload-artifact@v4
         with:
-          name: Ultimate-Windows-VST3
+          name: Ultimate-0.2-Windows-VST3
           path: build/Ultimate_artefacts/Release/VST3/**
